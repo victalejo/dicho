@@ -1,0 +1,19 @@
+<cambio en="0x60" quita="2">70 0B</cambio>
+<cambio en="0x47A" quita="6">89 05 98 1F 00 00</cambio>
+<cambio en="0x6D2" quita="5">E8 61 04 00 00</cambio>
+<cambio en="0xB38" quita="0">
+89 DF
+BE 00 25 40 00
+6A 05 58 0F 05
+8B 3C 25 18 24 40 00
+BE 00 26 40 00
+6A 05 58 0F 05
+BE 00 25 40 00
+BF 00 26 40 00
+6A 10 59
+F3 A6
+0F 85 43 FC FF FF
+BF 20 24 40 00
+C3
+</cambio>
+El programa deja abierta la carpeta del arranque y, antes de guardar, compara dispositivo e inodo con la que hay ahora en la ruta. Si no es la misma, responde 500.

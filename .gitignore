@@ -1,0 +1,10 @@
+# Lo que generan dicho.py y ciclo.py
+.dicho/
+resultados/
+__pycache__/
+*.pyc
+*.log
+nohup.out
+programa-provisional.bin
+.env
+.env.*

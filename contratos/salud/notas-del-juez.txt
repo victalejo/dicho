@@ -1,0 +1,6 @@
+2026-12-22 01:17 (juez)
+No compruebo puertos fuera de 1 a 65535, ruta vacía ni rutas de más de 3.000 bytes: el contrato no dice qué pasa.
+De Host solo se mira que venga una vez, porque el contrato no fija su valor.
+Los puertos menores de 1024 solo se prueban si el contenedor deja abrirlos.
+Un estado 1xx seguido de otra respuesta no se prueba: el contrato admite dos lecturas.
+

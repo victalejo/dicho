@@ -1,0 +1,46 @@
+<cambio en="0x60" quita="2">08 0B</cambio>
+<cambio en="0x68" quita="2">08 0B</cambio>
+<cambio en="0x81" quita="9">83 F8 03 75 F2 5F 5E 41 5E</cambio>
+<cambio en="0x99" quita="5">E9 C8 08 00 00</cambio>
+<cambio en="0x19C" quita="5">E9 F0 07 00 00</cambio>
+<cambio en="0x1FC" quita="7">E8 C0 07 00 00 66 90</cambio>
+<cambio en="0x240" quita="2">FC 3F</cambio>
+<cambio en="0x264" quita="5">E9 6A 07 00 00</cambio>
+<cambio en="0x2DC" quita="6">E8 E3 06 00 00 90</cambio>
+<cambio en="0x36E" quita="9">66 81 3E 0D 0A 0F 85 38 FF</cambio>
+<cambio en="0x377" quita="4">FF FF 50 50</cambio>
+<cambio en="0x37F" quita="5">E8 B4 06 00 00</cambio>
+<cambio en="0x413" quita="4">E7 06 00 00</cambio>
+<cambio en="0x49B" quita="5">E8 27 06 00 00</cambio>
+<cambio en="0x4C4" quita="5">E8 FE 05 00 00</cambio>
+<cambio en="0x4E7" quita="5">E9 E9 05 00 00</cambio>
+<cambio en="0x4F6" quita="5">E9 48 05 00 00</cambio>
+<cambio en="0x59F" quita="5">E8 50 05 00 00</cambio>
+<cambio en="0x966" quita="0">
+58 31 DB 31 C0 AC 2C 30 3C 0A 73 12 6B DB 0A 01 C3 81 FB FF FF 00 00 76 EA
+E9 08 F8 FF FF 3C D0 75 F7 85 DB 74 F3 E9 1A F7 FF FF
+85 C0 75 EA 6A 00 6A 00 6A 00 6A 01 54 5E 31 D2 6A 08 41 5A
+6A 11 5F 6A 0D 58 0F 05 6A 19 5F 6A 0D 58 0F 05
+31 FF 6A 5F 58 0F 05 E9 F3 F7 FF FF
+48 29 F2 6A 0F 5F 6A 25 58 0F 05 89 DF 31 C0 0F 05 C3
+3D 50 4F 53 54 75 09 80 BD 04 00 01 00 20 74 05 E9 83 F8 FF FF
+BA F3 08 40 00 E8 93 FB FF FF 48 85 F6 0F 84 A8 F8 FF FF
+31 D2 31 C0 AC 2C 30 3C 0A 73 0F 81 FA 00 00 30 00 77 EF 6B D2 0A 01 C2 EB E8
+3C DD 75 09 80 3E 0A 75 04 85 D2 75 05 E9 83 F8 FF FF
+81 FA 00 00 30 00 0F 87 69 F8 FF FF E9 92 F8 FF FF
+6A 25 58 0F 05 B8 E4 00 00 00 C3
+48 8D B5 04 00 01 00 AC 3C 20 76 64 3C 3F 75 F7
+52 59 8A 01 84 C0 74 20 3A 06 75 08 48 FF C1 48 FF C6 EB EE
+3C 3D AC 75 04 3C 26 74 43 3C 20 76 3F 3C 26 74 DB AC EB F5
+AC 3C 20 76 33 3C 26 74 2F 3C 2B 75 02 B0 20 3C 25 75 22
+8A 06 E8 22 00 00 00 73 17 88 C1 8A 46 01 E8 16 00 00 00 73 0B
+C0 E1 04 08 C8 48 83 C6 02 EB 02 B0 25 AA EB C8 49 89 F8 C3
+2C 30 3C 0A 72 09 0C 20 2C 31 3C 06 8D 40 0A C3
+E8 8E FA FF FF 75 06 48 FF CF 4C 39 C7 C3
+48 8D 85 40 C0 00 00 48 39 C7 75 0E 48 83 EF 15 BE 8B 08 40 00 6A 28 59 F3 A4 E9 54 F9 FF FF
+48 FF C7 A8 40 74 02 0C 20 C3
+5F 5F 48 FF C7 E9 17 F9 FF FF
+</cambio>
+
+El puerto no se validaba y el POST no exigia el espacio despues del metodo.
+Tambien corrige casos del contrato que no salian en las fallas: parametros solo despues del primer signo de pregunta, byte cero codificado, Content-Length grande con basura, permisos y tiempos de espera.

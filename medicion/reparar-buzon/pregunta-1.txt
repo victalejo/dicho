@@ -1,0 +1,244 @@
+Este programa ya existe, pero no cumple todo su contrato. Lo escribió otra persona y no hay código fuente: solo los bytes.
+
+# Contrato: buzón de webhooks de WhatsApp
+
+Programa que recibe los webhooks de Meta, revisa la firma y guarda cada mensaje en disco. Otra app lee los mensajes de la carpeta y los borra cuando los procesa.
+
+## Uso
+
+    WA_SECRET=clave WA_TOKEN=token programa PUERTO CARPETA
+
+## Reglas
+
+1. **Arranque.** Con `PUERTO` escucha solo en 127.0.0.1. Con `:PUERTO` escucha en todas las interfaces. Sale con código 1 si no recibe exactamente dos argumentos, si el puerto no es un número entre 1 y 65535 o está ocupado, si CARPETA no existe, si falta WA_SECRET o WA_TOKEN, si alguna está vacía o si WA_SECRET mide más de 64 bytes. Otras variables de nombre parecido (`XWA_TOKEN`, `WA_TOKEN2`) no cuentan.
+2. **Respuestas.** Son HTTP/1.1, llevan `Connection: close` y al terminar cierra la conexión. Las que no tienen cuerpo llevan `Content-Length: 0`.
+3. **Métodos.** GET sigue la regla 4 y POST la regla 5. Cualquier otro método responde 405. La ruta da igual.
+4. **Verificación (GET).** Los parámetros van después del `?`, separados por `&`. En los valores, `+` es un espacio y `%XX` es un byte. Si `hub.mode` es exactamente `subscribe` y `hub.verify_token` es exactamente igual a WA_TOKEN, responde 200 con `Content-Type: text/plain` y con el valor de `hub.challenge` en el cuerpo, ya decodificado (vacío si no vino, hasta 3.000 bytes). Si no, responde 403. Los parámetros llegan en cualquier orden y puede haber otros en medio. Si uno se repite, vale el primero.
+5. **Mensaje (POST).** Revisa en este orden:
+   1. Sin cabecera `Content-Length`: 411.
+   2. `Content-Length` que no sea un entero sin signo, o que sea 0: 400.
+   3. Más de 3.145.728 bytes (el número puede tener hasta 18 cifras): 413.
+   4. `X-Hub-Signature-256` tiene que ser exactamente `sha256=` seguido de los 64 dígitos hexadecimales, en minúscula, del HMAC-SHA256 del cuerpo con WA_SECRET como clave. Si falta o no coincide: 401, y no guarda nada.
+   5. Guarda el cuerpo (regla 6) y responde 200.
+6. **Guardado.** Cada mensaje queda en un archivo propio dentro de CARPETA, con permisos 0600, con un nombre único que termina en `.json` y con los bytes exactos del cuerpo. El orden es: lo escribe en un archivo cuyo nombre empieza por punto, hace `fsync` del archivo, lo renombra al nombre final, hace `fsync` de la carpeta y solo entonces responde 200. Así un 200 significa que el mensaje ya está en disco. Si algún paso falla, responde 500. No deja archivos temporales sueltos.
+7. **Cabeceras.** El nombre no distingue mayúsculas de minúsculas, y se ignoran los espacios y tabulaciones que haya antes del valor. Si una cabecera se repite, vale la primera. Acepta hasta 16.000 bytes de cabeceras; con más de 16.384 responde 431.
+8. El pedido puede llegar en pedazos, incluso de a un byte. Si el cliente cierra antes de mandar todo el cuerpo, no guarda nada.
+9. Atiende 50 conexiones a la vez. Una conexión quieta no frena a las demás. Sigue atendiendo aunque un cliente mande basura o corte a la mitad. No deja procesos zombis.
+10. En reposo ocupa menos de 200 KB de RAM. Mide 8.192 bytes o menos. No escribe nada en la salida ni en la salida de errores. Si se apaga y se vuelve a prender enseguida, puede usar el mismo puerto.
+
+
+---
+
+Versión 0, prueba: NO PASA. 490 de 498 comprobaciones bien. El archivo mide 2406 bytes.
+
+Resultado por grupo: tamaño 1/1, arranque 1/1, verificación 24/24, token malo 57/57, mensajes buenos 114/114, demasiado grande 15/15, firma alterada 84/84, firmas raras 42/42, cabeceras malas 36/36, cabeceras buenas 21/21, otros métodos 21/23, en pedazos 24/24, cliente que corta 4/4, después de basura 3/3, orden del guardado 1/1, una quieta no frena 4/4, carga 2/2, sin restos 1/1, RAM 1/1, caída 1/1, salida 18/18, reinicio 1/1, disco que falla 1/1, dirección 2/2, arranques malos 11/17.
+
+FALLA 1 (regla 3, otros métodos)
+  caso: POSTX
+  esperaba: estado 405
+  obtuve: estado 200; respuesta: 'HTTP/1.1 200 \r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
+  Lo que hizo el programa por dentro, repitiendo ese caso:
+          3 ms byte 0x117: mmap(0, 0x320000, 3, 34) = 0x7FF858633000
+          3 ms byte 0x154: chdir('/home/claude/ciclo/tmp/ciclo-8xyxl9fk/tmp/juez-s') = 0
+          3 ms byte 0x165: socket(2, 1, 0) = 3
+          3 ms byte 0x17B: setsockopt(3, 1, 2, 0x7FFC1E4AF770, 4) = 0
+          3 ms byte 0x186: bind(3, [02 00 a4 fd 7f 00 00 01 21 00 00 00 00 00 00 00], 16) = 0
+          3 ms byte 0x19A: listen(3, 127) = 0
+          4 ms byte 0x1B2: rt_sigaction(17, 0x7FFC1E4AF758, 0, 8) = 0
+          8 ms byte 0x1BC: accept(3, 0, 0) = 4
+          8 ms byte 0x1C6: fork() = 708
+          8 ms [hijo 1] byte 0x1E2: close(3) = 0
+          8 ms byte 0x1CF: close(4) = 0
+          9 ms byte 0x1BC: accept(3, 0, 0) …
+          9 ms [hijo 1] byte 0x1EA: alarm(15) = 0
+          9 ms [hijo 1] byte 0x201: read(4, 0x7FF858643000, 0x304000) = 291 → 'POSTX /webhook HTTP/1.1\r\nHost: x\r\nX-Hub-Signatur'…
+          9 ms [hijo 1] byte 0x384: clock_gettime(0, 0x7FFC1E4AF748, 0, 0x87F5FED0) = 0
+          9 ms [hijo 1] byte 0x3AD: getpid() = 708
+          9 ms [hijo 1] byte 0x3CC: open('.1797911959541440211-708.json', 193, 384) = 3
+          9 ms [hijo 1] byte 0x3E0: write(3, '{"entry": [{"changes": [{"value": {"messages": ['…, 140) = 140
+         10 ms [hijo 1] byte 0x3E9: fsync(3) = 0
+         10 ms [hijo 1] byte 0x3F8: rename('.1797911959541440211-708.json', '1797911959541440211-708.json') = 0
+         10 ms [hijo 1] byte 0x407: open('.', 0, 140) = 5
+         10 ms [hijo 1] byte 0x40D: fsync(5) = 0
+         11 ms [hijo 1] byte 0x453: write(4, 'HTTP/1.1 200 \r\nContent-Length: 0\r\nConnection: cl'…, 55) = 55
+         11 ms [hijo 1] byte 0x45B: shutdown(4, 1) = 0
+         11 ms [hijo 1] byte 0x463: alarm(5) = 15
+         11 ms [hijo 1] byte 0x475: read(4, 0x7FF858637000, 16384) = 0
+         11 ms [hijo 1] byte 0x1D8: exit(0)
+         11 ms [hijo 1] termina con código 0
+
+FALLA 2 (regla 1, arranques malos)
+  caso: puerto 0
+  esperaba: salir con código 1
+  obtuve: siguió corriendo
+  Lo que hizo el programa por dentro, repitiendo ese caso:
+          3 ms byte 0x117: mmap(0, 0x320000, 3, 34) = 0x7F686EB7C000
+          3 ms byte 0x154: chdir('/home/claude/ciclo/tmp/ciclo-8xyxl9fk/tmp/juez-s') = error 2 ENOENT
+          3 ms byte 0x192: exit(1)
+          3 ms termina con código 1
+
+FALLA 3 (regla 5 y 6, otros métodos)
+  caso: POSTX
+  esperaba: no guardar nada
+  obtuve: apareció ['1797911949911154995-138.json']
+
+FALLA 4 (regla 1, arranques malos)
+  caso: puerto 65536
+  esperaba: salir con código 1
+  obtuve: siguió corriendo
+
+El archivo actual, con la posición de cada fila en hexadecimal:
+
+0000: 7F 45 4C 46 02 01 01 00 00 00 00 00 00 00 00 00
+0010: 02 00 3E 00 01 00 00 00 80 00 40 00 00 00 00 00
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0030: 00 00 00 00 40 00 38 00 01 00 00 00 00 00 00 00
+0040: 01 00 00 00 05 00 00 00 00 00 00 00 00 00 00 00
+0050: 00 00 40 00 00 00 00 00 00 00 40 00 00 00 00 00
+0060: 66 09 00 00 00 00 00 00 66 09 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 6A 01 5F 6A 3C 58 0F 05
+0080: 58 3C 03 75 F3 5F 5E 41 5E 58 BF 7F 00 00 01 80
+0090: 3E 3A 75 05 48 FF C6 31 FF 31 DB 31 C0 AC 2C 30
+00A0: 3C 0A 73 07 6B DB 0A 01 C3 EB F0 86 FB C1 E3 10
+00B0: 80 CB 02 48 C1 E7 20 48 09 FB 41 BD 07 00 40 00
+00C0: 45 89 EF 5E 48 85 F6 74 36 48 B8 57 41 5F 53 45
+00D0: 43 52 45 48 39 06 75 0C 66 81 7E 08 54 3D 75 04
+00E0: 4C 8D 7E 0A 48 B8 57 41 5F 54 4F 4B 45 4E 48 39
+00F0: 06 75 D0 80 7E 08 3D 75 CA 4C 8D 6E 09 EB C4 31
+0100: FF BE 00 00 32 00 6A 03 5A 6A 22 41 5A 6A FF 41
+0110: 58 45 31 C9 6A 09 58 0F 05 48 95 48 8D 7D 20 4C
+0120: 89 FE 6A 40 59 8A 06 84 C0 74 03 48 FF C6 34 36
+0130: 88 07 34 6A 88 47 40 48 FF C7 E2 E9 80 3E 00 75
+0140: 4B 41 80 3F 00 74 45 41 80 7D 00 00 74 3E 4C 89
+0150: F7 6A 50 58 0F 05 85 C0 75 32 53 6A 29 58 6A 02
+0160: 5F 6A 01 5E 99 0F 05 49 94 6A 36 58 4C 89 E7 6A
+0170: 02 5A 6A 01 49 89 E2 6A 04 41 58 0F 05 58 6A 31
+0180: 58 54 5E 6A 10 5A 0F 05 85 C0 74 08 6A 01 5F 6A
+0190: 3C 58 0F 05 6A 32 58 6A 7F 5E 0F 05 6A 00 6A 00
+01A0: 6A 00 6A 01 6A 0D 58 6A 11 5F 54 5E 31 D2 6A 08
+01B0: 41 5A 0F 05 4C 89 E7 6A 2B 58 31 F6 0F 05 85 C0
+01C0: 78 F2 97 6A 39 58 0F 05 85 C0 74 0E 6A 03 58 0F
+01D0: 05 EB E1 31 FF 6A 3C 58 0F 05 89 FB 4C 89 E7 6A
+01E0: 03 58 0F 05 6A 0F 5F 6A 25 58 0F 05 89 DF 48 8D
+01F0: B5 00 00 01 00 48 8D 95 00 40 31 00 48 29 F2 31
+0200: C0 0F 05 85 C0 7E CC 48 01 C6 48 8D 8D 00 00 01
+0210: 00 48 8D 41 04 48 39 F0 77 0D 81 39 0D 0A 0D 0A
+0220: 74 1B 48 FF C1 EB EA 48 8D 85 00 40 01 00 48 39
+0230: C6 72 C2 B8 34 33 31 20 E9 EC 01 00 00 48 8D 85
+0240: 00 40 01 00 48 39 C1 77 EA 49 89 F7 48 83 C1 04
+0250: 49 89 CC 8B 85 00 00 01 00 3D 47 45 54 20 0F 84
+0260: 1C 02 00 00 3D 50 4F 53 54 74 0A B8 34 30 35 20
+0270: E9 B4 01 00 00 BA F3 08 40 00 E8 06 03 00 00 48
+0280: 85 F6 74 1F 31 D2 31 C0 AC 2C 30 3C 0A 73 33 6B
+0290: D2 0A 01 C2 81 FA 00 00 30 00 76 EA B8 34 31 33
+02A0: 20 EB 1A B8 34 31 31 20 EB 13 B8 34 30 30 20 EB
+02B0: 0C B8 34 30 31 20 EB 05 B8 35 30 30 20 E9 67 01
+02C0: 00 00 3C DD 75 E4 85 D2 74 E0 41 89 D5 4F 8D 14
+02D0: 2C 4C 89 FE 4C 89 D2 48 29 F2 76 13 89 DF 31 C0
+02E0: 0F 05 85 C0 0F 8E E9 FE FF FF 49 01 C7 EB E2 4C
+02F0: 8D 4D 20 4C 89 E6 44 89 EA E8 BF 02 00 00 55 5E
+0300: 48 8D BD A0 00 00 00 57 6A 20 59 F3 A4 5E 4C 8D
+0310: 4D 60 6A 20 5A E8 A3 02 00 00 48 8D BD 40 01 00
+0320: 00 BE 18 09 40 00 6A 07 59 F3 A4 55 5E 6A 20 59
+0330: AC 88 C2 C0 E8 04 E8 15 02 00 00 88 D0 24 0F E8
+0340: 0C 02 00 00 E2 EA BA 03 09 40 00 E8 35 02 00 00
+0350: 48 85 F6 0F 84 58 FF FF FF 48 8D BD 40 01 00 00
+0360: 6A 47 59 E8 F2 01 00 00 0F 85 43 FF FF FF 80 3E
+0370: 0D 0F 85 3A FF FF FF 48 83 EC 10 31 FF 54 5E B8
+0380: E4 00 00 00 0F 05 48 69 04 24 00 CA 9A 3B 48 03
+0390: 44 24 08 48 8D BD 00 02 00 00 57 C6 07 2E 48 FF
+03A0: C7 E8 C3 01 00 00 B0 2D AA 57 6A 27 58 0F 05 5F
+03B0: E8 B4 01 00 00 BE 1F 09 40 00 A5 66 A5 5F 57 BE
+03C0: C1 00 00 00 BA 80 01 00 00 6A 02 58 0F 05 85 C0
+03D0: 0F 88 E2 FE FF FF 97 4C 89 E6 44 89 EA 6A 01 58
+03E0: 0F 05 39 D0 75 38 6A 4A 58 0F 05 85 C0 75 2F 5F
+03F0: 57 48 8D 77 01 6A 52 58 0F 05 85 C0 75 20 6A 2E
+0400: 54 5F 31 F6 6A 02 58 0F 05 97 6A 4A 58 0F 05 85
+0410: C0 0F 85 A1 FE FF FF B8 32 30 30 20 EB 0B 5F 6A
+0420: 57 58 0F 05 E9 8F FE FF FF 48 8D BD 00 C0 00 00
+0430: 57 50 BE 80 08 40 00 6A 09 59 F3 A4 58 AB BE 89
+0440: 08 40 00 6A 2A 59 F3 A4 5E 48 29 F7 57 5A 89 DF
+0450: 6A 01 58 0F 05 6A 01 5E 6A 30 58 0F 05 6A 05 5F
+0460: 6A 25 58 0F 05 89 DF 48 8D B5 00 40 00 00 BA 00
+0470: 40 00 00 31 C0 0F 05 85 C0 7F EC E9 53 FD FF FF
+0480: 48 8D BD 00 40 00 00 57 BA 25 09 40 00 E8 64 00
+0490: 00 00 5F BE 2F 09 40 00 6A 0A 59 E8 BA 00 00 00
+04A0: 75 4A 48 8D BD 00 80 00 00 57 BA 39 09 40 00 E8
+04B0: 42 00 00 00 4C 89 EF 31 C0 6A FF 59 F2 AE F7 D1
+04C0: 5F 4C 89 EE E8 91 00 00 00 75 21 48 8D BD 00 C0
+04D0: 00 00 57 BE B3 08 40 00 6A 40 59 F3 A4 BA 4B 09
+04E0: 40 00 E8 0F 00 00 00 E9 5C FF FF FF B8 34 30 33
+04F0: 20 E9 33 FF FF FF 48 8D B5 04 00 01 00 AC 3C 20
+0500: 76 43 3C 3F 74 04 3C 26 75 F3 52 59 8A 01 84 C0
+0510: 74 0C 3A 06 75 E7 48 FF C1 48 FF C6 EB EE AC 3C
+0520: 20 76 22 3C 26 74 1E 3C 2B 75 02 B0 20 3C 25 75
+0530: 11 E8 10 00 00 00 C0 E0 04 88 C1 E8 1A 04 00 00
+0540: 08 C8 AA EB D9 C3 AC A8 40 74 02 04 09 24 0F C3
+0550: 3C 0A 72 02 04 27 04 30 AA C3 31 D2 AC 32 07 48
+0560: FF C7 08 C2 E2 F6 84 D2 C3 6A 0A 59 6A 00 31 D2
+0570: 48 F7 F1 83 C2 30 52 48 85 C0 75 F2 58 85 C0 74
+0580: 03 AA EB F8 C3 48 8D B5 00 00 01 00 AC 4C 39 E6
+0590: 73 28 3C 0A 75 F6 52 5F 8A 0F 84 C9 74 0F AC 0C
+05A0: 20 48 FF C7 38 C8 74 F0 48 FF CE EB DF AC 3C 20
+05B0: 74 FB 3C 09 74 F7 48 FF CE C3 31 F6 C3 56 52 55
+05C0: 5F BE 60 08 40 00 6A 08 59 AD 0F C8 AB E2 FA 55
+05D0: 5F 4C 89 CE E8 60 00 00 00 5A 5E 52 48 83 EA 40
+05E0: 72 07 E8 52 00 00 00 EB F3 48 83 C2 40 48 8D BD
+05F0: C0 00 00 00 52 59 F3 A4 B0 80 AA 6A 37 59 29 D1
+0600: 79 03 83 C1 40 31 C0 F3 AA 58 48 83 C0 40 48 C1
+0610: E0 03 48 0F C8 48 AB 48 89 FA 48 8D B5 C0 00 00
+0620: 00 55 5F E8 11 00 00 00 48 39 D6 72 F6 57 5E 6A
+0630: 08 59 AD 0F C8 AB E2 FA C3 52 53 55 57 41 54 41
+0640: 55 41 56 41 57 57 5D 48 81 EC 00 01 00 00 54 5F
+0650: 6A 10 59 AD 0F C8 AB E2 FA 6A 30 59 8B 47 C4 89
+0660: C2 89 C3 C1 C8 07 C1 CA 12 C1 EB 03 31 D0 31 D8
+0670: 03 47 C0 03 47 E4 8B 57 F8 89 D3 C1 CA 11 C1 CB
+0680: 13 31 DA 8B 5F F8 C1 EB 0A 31 DA 01 D0 AB E2 CC
+0690: 44 8B 45 00 44 8B 4D 04 44 8B 55 08 44 8B 5D 0C
+06A0: 44 8B 65 10 44 8B 6D 14 44 8B 75 18 44 8B 7D 1C
+06B0: 31 C9 44 89 E0 C1 C8 0E 44 31 E0 C1 C8 05 44 31
+06C0: E0 C1 C8 06 44 01 F8 44 89 EA 44 31 F2 44 21 E2
+06D0: 44 31 F2 01 D0 8B 14 8D 60 07 40 00 0F CA 01 D0
+06E0: 03 04 8C 44 89 C2 C1 CA 09 44 31 C2 C1 CA 0B 44
+06F0: 31 C2 C1 CA 02 44 89 C3 44 09 CB 44 21 D3 44 89
+0700: C7 44 21 CF 09 FB 01 DA 01 C2 45 89 F7 45 89 EE
+0710: 45 89 E5 45 89 DC 41 01 C4 45 89 D3 45 89 CA 45
+0720: 89 C1 41 89 D0 FF C1 83 F9 40 75 86 44 01 45 00
+0730: 44 01 4D 04 44 01 55 08 44 01 5D 0C 44 01 65 10
+0740: 44 01 6D 14 44 01 75 18 44 01 7D 1C 48 81 C4 00
+0750: 01 00 00 41 5F 41 5E 41 5D 41 5C 5F 5D 5B 5A C3
+0760: 42 8A 2F 98 71 37 44 91 B5 C0 FB CF E9 B5 DB A5
+0770: 39 56 C2 5B 59 F1 11 F1 92 3F 82 A4 AB 1C 5E D5
+0780: D8 07 AA 98 12 83 5B 01 24 31 85 BE 55 0C 7D C3
+0790: 72 BE 5D 74 80 DE B1 FE 9B DC 06 A7 C1 9B F1 74
+07A0: E4 9B 69 C1 EF BE 47 86 0F C1 9D C6 24 0C A1 CC
+07B0: 2D E9 2C 6F 4A 74 84 AA 5C B0 A9 DC 76 F9 88 DA
+07C0: 98 3E 51 52 A8 31 C6 6D B0 03 27 C8 BF 59 7F C7
+07D0: C6 E0 0B F3 D5 A7 91 47 06 CA 63 51 14 29 29 67
+07E0: 27 B7 0A 85 2E 1B 21 38 4D 2C 6D FC 53 38 0D 13
+07F0: 65 0A 73 54 76 6A 0A BB 81 C2 C9 2E 92 72 2C 85
+0800: A2 BF E8 A1 A8 1A 66 4B C2 4B 8B 70 C7 6C 51 A3
+0810: D1 92 E8 19 D6 99 06 24 F4 0E 35 85 10 6A A0 70
+0820: 19 A4 C1 16 1E 37 6C 08 27 48 77 4C 34 B0 BC B5
+0830: 39 1C 0C B3 4E D8 AA 4A 5B 9C CA 4F 68 2E 6F F3
+0840: 74 8F 82 EE 78 A5 63 6F 84 C8 78 14 8C C7 02 08
+0850: 90 BE FF FA A4 50 6C EB BE F9 A3 F7 C6 71 78 F2
+0860: 6A 09 E6 67 BB 67 AE 85 3C 6E F3 72 A5 4F F5 3A
+0870: 51 0E 52 7F 9B 05 68 8C 1F 83 D9 AB 5B E0 CD 19
+0880: 48 54 54 50 2F 31 2E 31 20 0D 0A 43 6F 6E 74 65
+0890: 6E 74 2D 4C 65 6E 67 74 68 3A 20 30 0D 0A 43 6F
+08A0: 6E 6E 65 63 74 69 6F 6E 3A 20 63 6C 6F 73 65 0D
+08B0: 0A 0D 0A 48 54 54 50 2F 31 2E 31 20 32 30 30 20
+08C0: 4F 4B 0D 0A 43 6F 6E 74 65 6E 74 2D 54 79 70 65
+08D0: 3A 20 74 65 78 74 2F 70 6C 61 69 6E 0D 0A 43 6F
+08E0: 6E 6E 65 63 74 69 6F 6E 3A 20 63 6C 6F 73 65 0D
+08F0: 0A 0D 0A 63 6F 6E 74 65 6E 74 2D 6C 65 6E 67 74
+0900: 68 3A 00 78 2D 68 75 62 2D 73 69 67 6E 61 74 75
+0910: 72 65 2D 32 35 36 3A 00 73 68 61 32 35 36 3D 2E
+0920: 6A 73 6F 6E 00 68 75 62 2E 6D 6F 64 65 3D 00 73
+0930: 75 62 73 63 72 69 62 65 00 68 75 62 2E 76 65 72
+0940: 69 66 79 5F 74 6F 6B 65 6E 3D 00 68 75 62 2E 63
+0950: 68 61 6C 6C 65 6E 67 65 3D 00 E8 E7 FB FF FF 08
+0960: C8 75 02 FE C8 C3
+
+Corrige las causas y responde con <cambio> o con <bytes>.

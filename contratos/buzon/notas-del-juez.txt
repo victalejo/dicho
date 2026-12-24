@@ -1,0 +1,18 @@
+2026-12-22 01:33 (juez)
+No comprobé el 500 cuando falla solo el fsync o el rename: desde afuera solo logro que falle la creación del archivo.
+No comprobé que los datos sobrevivan a un corte de luz; se revisa el orden de fsync y rename con la caja negra.
+No probé lo que el contrato no define: un % incompleto, hub.challenge de más de 3.000 bytes, entre 16.000 y 16.384 bytes de cabeceras y espacios después de un valor.
+Con más de 18 cifras en Content-Length acepto 400 o 413.
+
+2026-12-22 02:17 (refuerzo)
+Errores nuevos que ahora nota:
+- Fallas del disco: write que escribe solo una parte (disco lleno), rename que falla y carpeta a la que no se le puede hacer fsync; antes un 200 falso ahí pasaba.
+- Nombres y valores con una sola letra distinta en cualquier posición, el largo comparado con 8 bits, y firmas con un carácter que no es hexadecimal pero se parece.
+- Orden 400 antes que 413 (3145729x), cifras mal validadas (5/ y 5:), ceros a la izquierda, y Content-Length buscado dentro del cuerpo.
+- Bytes de más después del cuerpo, cliente que cierra su mitad, cliente que se detiene 3 segundos, y pedidos que miden justo un bloque.
+- Cabeceras y cuerpo máximos juntos, miles de cabeceras cortas, 431 sin esperar la línea vacía, y combinaciones al azar de largo, firma, repetidas y pedazos.
+- Nombres de archivo que se repiten después de 256 mensajes o cuando la otra app borra; mensajes perdidos o incompletos al apagar en plena carga.
+- Archivos, conexiones y procesos que nunca se cierran, y no recuperarse de 150 conexiones quietas.
+- Puertos 1 y 65535, puertos cortos con basura al final, CARPETA vacía, larga, con / al final o con umask 0, y token de 500 bytes.
+- Sin comprobar: el 500 cuando falla justo el fsync del archivo.
+

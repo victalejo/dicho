@@ -1,0 +1,7 @@
+2026-12-22 01:38 (juez)
+Regla 5: el corte de golpe se exige completo (que el puente suelte la conexión del otro lado) solo con los dos sentidos abiertos y quietos. Si el que corta ya había cerrado su mitad, o si el otro lado no lee, el juez espera a que ese otro lado mande o lea.
+Regla 9: los 200 KB se exigen recién prendido; después de atender clientes solo falla si además la memoria crece con cada tanda, porque "en reposo" no dice cuál de los dos momentos es.
+Regla 6: no pruebo ceros a la izquierda, signo +, espacios ni hexadecimal en puertos e IP: el contrato no dice si valen como números.
+Regla 1: no pruebo puertos locales por debajo de 1024, porque pueden exigir permisos especiales.
+Regla 7: "se apaga" se prueba como lo apaga la herramienta del juez, no con cada señal posible.
+

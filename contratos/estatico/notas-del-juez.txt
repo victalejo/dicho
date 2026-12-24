@@ -1,0 +1,7 @@
+2026-12-22 01:17 (juez)
+Regla 7: no pruebo cambiar un archivo por un enlace justo en medio de un pedido; solo enlaces que ya estaban puestos.
+Regla 3: el contrato no dice qué pasa con un `%` incompleto ni con rutas de más de 2.000 bytes; solo compruebo que el programa siga vivo.
+Regla 9: "8.000 bytes en total" puede incluir o no la primera línea; pruebo 8.000 contándola, que cumple las dos lecturas.
+Regla 10: "sin cargarlos en memoria" lo mido como menos de 20 MB de memoria propia durante la bajada, sin contar la caché del disco.
+Regla 12: el puerto 1 solo se prueba si el sistema deja abrirlo sin permisos especiales.
+
